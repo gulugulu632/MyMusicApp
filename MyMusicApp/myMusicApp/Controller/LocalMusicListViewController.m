@@ -1,0 +1,107 @@
+//
+//  LocalMusicListViewController.m
+//  myMusicApp
+//
+//  Created by mac on 2026/3/4.
+//
+
+#import "LocalMusicListViewController.h"
+#import "TrackModel.h"
+#import "LocalMusicTableViewCell.h"
+#import "PlayerViewController.h"
+#import "MusiclistManager.h"
+#import "PlayerManager.h"
+#import "MusicBarView.h"
+#import "DownloadMusicModel.h"
+#import <Masonry/Masonry.h>
+
+@interface LocalMusicListViewController () <UITableViewDelegate, UITableViewDataSource>
+
+@property (nonatomic, strong) UITableView *tableView;
+@property (nonatomic, strong) NSMutableArray *musicList;
+
+@end
+
+@implementation LocalMusicListViewController
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    
+    self.title = @"本地音乐";
+    self.view.backgroundColor = [UIColor blackColor];
+    
+    self.navigationController.navigationBar.barTintColor = [UIColor blackColor];
+    self.navigationController.navigationBar.tintColor = [UIColor whiteColor];
+    self.navigationController.navigationBar.titleTextAttributes = @{NSForegroundColorAttributeName: [UIColor whiteColor]};
+    
+    UIBarButtonItem *backItem = [[UIBarButtonItem alloc] init];
+    backItem.title = @"返回";
+    self.navigationItem.backBarButtonItem = backItem;
+    
+    self.musicList = [NSMutableArray arrayWithArray:self.localMusicList];
+    
+    [self setupTableView];
+}
+
+- (void)setupTableView {
+    self.tableView = [[UITableView alloc] initWithFrame:self.view.bounds];
+    self.tableView.delegate = self;
+    self.tableView.dataSource = self;
+    self.tableView.backgroundColor = [UIColor blackColor];
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    [self.tableView registerClass:[LocalMusicTableViewCell class] forCellReuseIdentifier:@"LocalCell"];
+    [self.view addSubview:self.tableView];
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return self.musicList.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    LocalMusicTableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"LocalCell" forIndexPath:indexPath];
+    TrackModel *track = self.musicList[indexPath.row];
+    [cell configureWithTrack:track];
+    
+    __weak typeof(self) weakSelf = self;
+    cell.deleteBlock = ^{
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"提示" message:@"确定删除这首本地歌曲吗？" preferredStyle:UIAlertControllerStyleAlert];
+        [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+        [alert addAction:[UIAlertAction actionWithTitle:@"删除" style:UIAlertActionStyleDestructive handler:^(UIAlertAction * _Nonnull action) {
+            [[DownloadMusicModel shared] removeDownload:[track.trackID integerValue]];
+            
+            [weakSelf.musicList removeObjectAtIndex:indexPath.row];
+            [weakSelf.tableView deleteRowsAtIndexPaths:@[indexPath] withRowAnimation:UITableViewRowAnimationFade];
+            [[NSNotificationCenter defaultCenter] postNotificationName:@"DownloadStatusChanged" object:nil];
+        }]];
+        [weakSelf presentViewController:alert animated:YES completion:nil];
+    };
+    
+    return cell;
+}
+
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
+    return 70;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    
+    TrackModel *track = self.musicList[indexPath.row];
+    
+    MusiclistManager *list = [MusiclistManager sharedManager];
+    list.playlist = self.musicList;
+    list.currentIndex = indexPath.row;
+    
+    [[PlayerManager sharedManager] playTrack:track];
+    
+    MusicBarView *bar = [MusicBarView sharedInstance];
+    [bar updateWithTrack:track.trackName artist:track.artist imageURL:track.imageURL];
+    bar.hidden = NO;
+    
+    PlayerViewController *playerVC = [[PlayerViewController alloc] init];
+    playerVC.trackModel = track;
+    playerVC.fromMusicBar = NO;
+    [self.navigationController pushViewController:playerVC animated:YES];
+}
+
+@end
