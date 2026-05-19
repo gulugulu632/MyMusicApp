@@ -1,0 +1,7 @@
+Last login: Sat Jan  3 20:41:49 on console
+mac@anonymous ~ % scf invoke --inputs function=express_bw22bu
+zsh: command not found: scf
+mac@anonymous ~ % scf invoke --inputs function= express_bw22bu
+zsh: command not found: scf
+mac@anonymous ~ % 
+
